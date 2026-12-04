@@ -195,4 +195,28 @@ func TestParseURIFieldsReference(t *testing.T) {
 	}
 }
 
+// TestParseURIFieldsMirror checks a mirror+file: Target-Repo-URI, as apt's
+// mirror method sends, is ignored for the mirror's URI.
+func TestParseURIFieldsMirror(t *testing.T) {
+	for _, repoURI := range []string{"mirror+file:/etc/apt/mirrors/zarya.list/", "https://deb.debian.org/debian/", ""} {
+		fields := textproto.MIMEHeader{}
+		fields.Set(FieldURI, "oci://ghcr.io/user/repo:tag/dists/noble/InRelease")
+		if repoURI != "" {
+			fields.Set(FieldTargetRepoURI, repoURI)
+		}
+		ref, title, err := parseURIFields(&apt.Message{Fields: fields})
+		if err != nil {
+			t.Fatalf("%q: %v", repoURI, err)
+		}
+		if got := ref.String(); got != "ghcr.io/user/repo:tag" || title != "dists/noble/InRelease" {
+			t.Errorf("%q: expected ghcr.io/user/repo:tag and dists/noble/InRelease, got %q and %q", repoURI, got, title)
+		}
+	}
+	fields := textproto.MIMEHeader{}
+	fields.Set(FieldTargetRepoURI, "mirror+file:/etc/apt/mirrors/zarya.list/")
+	if _, _, err := parseURIFields(&apt.Message{Fields: fields}); err == nil {
+		t.Error("expected an error without URI")
+	}
+}
+
 const zeros64 = "0000000000000000000000000000000000000000000000000000000000000000"
